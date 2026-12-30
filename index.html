@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mae Chan 3D Rooftop Solar Cadastre — Web-GIS</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --card: #273449;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #10b981;
+      --accent2: #38bdf8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Segoe UI", "Sarabun", Tahoma, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      height: 100vh;
+      overflow: hidden;
+    }
+    #sidebar {
+      width: 390px;
+      min-width: 340px;
+      background: var(--panel);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+      padding: 16px;
+      gap: 12px;
+    }
+    .brand {
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+    }
+    .brand h1 {
+      font-size: 16px;
+      color: var(--accent);
+      margin-bottom: 3px;
+    }
+    .brand p {
+      font-size: 11.5px;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .kpi {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 10px;
+    }
+    .kpi .lbl { font-size: 10.5px; color: var(--muted); }
+    .kpi .val { font-size: 17px; font-weight: 700; color: var(--text); margin-top: 2px; }
+    .kpi .sub { font-size: 10px; color: var(--accent); }
+    .section {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+    }
+    .section h2 {
+      font-size: 12.5px;
+      color: var(--accent2);
+      margin-bottom: 8px;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+    .radio-group label, .check-group label {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 12px;
+      margin-bottom: 5px;
+      cursor: pointer;
+    }
+    .swatch {
+      width: 12px;
+      height: 12px;
+      border-radius: 3px;
+      display: inline-block;
+      border: 1px solid rgba(255,255,255,0.35);
+      flex-shrink: 0;
+    }
+    .inspect-box {
+      font-size: 12px;
+      line-height: 1.55;
+      color: var(--text);
+    }
+    .inspect-box .row {
+      display: flex;
+      justify-content: space-between;
+      border-bottom: 1px dashed rgba(148,163,184,0.22);
+      padding: 2px 0;
+    }
+    .inspect-box .k { color: var(--muted); }
+    .inspect-box .v { font-weight: 600; text-align: right; }
+    .btn-row {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .btn {
+      flex: 1;
+      background: #0f766e;
+      color: white;
+      border: none;
+      border-radius: 6px;
+      padding: 7px 8px;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: center;
+      text-decoration: none;
+    }
+    .btn:hover { background: #14b8a6; color: #042f2e; }
+    .btn.sec { background: #334155; }
+    .btn.sec:hover { background: #475569; color: white; }
+    #map-wrap {
+      flex: 1;
+      position: relative;
+    }
+    #map {
+      width: 100%;
+      height: 100%;
+      background: #0b1120;
+    }
+    .status-pill {
+      position: absolute;
+      top: 12px;
+      left: 54px;
+      z-index: 900;
+      background: rgba(15, 23, 42, 0.88);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 6px 14px;
+      font-size: 12px;
+      color: #e2e8f0;
+      backdrop-filter: blur(6px);
+    }
+    .legend-float {
+      position: absolute;
+      bottom: 18px;
+      right: 14px;
+      z-index: 900;
+      background: rgba(15, 23, 42, 0.90);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 11.5px;
+      min-width: 215px;
+      backdrop-filter: blur(6px);
+    }
+    .legend-float h3 {
+      font-size: 11.5px;
+      color: var(--accent2);
+      margin-bottom: 6px;
+    }
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      margin-bottom: 4px;
+    }
+  </style>
+</head>
+<body>
+  <aside id="sidebar">
+    <div class="brand">
+      <h1>☀️ Mae Chan 3D Rooftop Solar Cadastre</h1>
+      <p>การตรวจหาหลังคาด้านบนแบบอัตโนมัติเพื่อประเมินศักยภาพการผลิตไฟฟ้าจากพลังงานแสงอาทิตย์บนหลังคาโดยใช้การทำแผนที่มาตราส่วนใหญ่ด้วยอากาศยานไร้นักบินและการเรียนรู้เชิงลึก<br/>
+      <span style="color:#cbd5e1;">ผู้วิจัย: ธีรศักดิ์ อุปการ | สาขาวิชาภูมิสารสนเทศประยุกต์ มหาวิทยาลัยพะเยา</span></p>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="kpi">
+        <div class="lbl">กำลังผลิตติดตั้งรวม</div>
+        <div class="val" id="kpi-mwp">64.84 MWp</div>
+        <div class="sub" id="kpi-count">7,926 ระนาบ / 2,023 อาคาร</div>
+      </div>
+      <div class="kpi">
+        <div class="lbl">ผลผลิตไฟฟ้ารายปี</div>
+        <div class="val" id="kpi-gwh">89.20 GWh/ปี</div>
+        <div class="sub">1,376 kWh/kWp/ปี</div>
+      </div>
+      <div class="kpi">
+        <div class="lbl">ประหยัดค่าไฟฟ้า (ใช้เอง)</div>
+        <div class="val" id="kpi-thb">401.42 ลบ./ปี</div>
+        <div class="sub">4.50 บ./หน่วย (ขายคืน 2.20)</div>
+      </div>
+      <div class="kpi">
+        <div class="lbl">ลดก๊าซเรือนกระจก</div>
+        <div class="val" id="kpi-co2">44,575 tCO₂/ปี</div>
+        <div class="sub">อบก. 0.4997 kgCO₂/kWh</div>
+      </div>
+    </div>
+
+    <div class="section">
+      <h2>โหมดการแสดงผล (Map Mode)</h2>
+      <div class="radio-group">
+        <label><input type="radio" name="viewMode" value="facet_tier" checked /> รายระนาบหลังคา — 5 ระดับโซลาร์ภาคประชาชน</label>
+        <label><input type="radio" name="viewMode" value="facet_class" /> รายระนาบหลังคา — 7 คลาสทิศทาง (Nroof–PV)</label>
+        <label><input type="radio" name="viewMode" value="building_tier" /> รายอาคารเต็มหลัง — 5 ระดับกำลังผลิต (2,023 อาคาร)</label>
+      </div>
+    </div>
+
+    <div class="section">
+      <h2>กรองระดับขนาดระบบ (PEA People's Solar)</h2>
+      <div class="btn-row" style="margin-bottom:8px;">
+        <button class="btn" id="btn-filter-3plus" type="button">เฉพาะ ≥ 3 kWp (พร้อมติดตั้ง)</button>
+        <button class="btn sec" id="btn-filter-all" type="button">แสดงทั้งหมด</button>
+      </div>
+      <div class="check-group" id="tier-filters">
+        <label><input type="checkbox" value="Tier2_PEA_3_5" checked /><span class="swatch" style="background:#22c55e"></span> 3.0 – 5.0 kWp (โซลาร์ภาคประชาชน 1 เฟส 3–5 kW)</label>
+        <label><input type="checkbox" value="Tier3_PEA_5_10" checked /><span class="swatch" style="background:#f59e0b"></span> 5.0 – 10.0 kWp (โซลาร์ภาคประชาชน 5–10 kW)</label>
+        <label><input type="checkbox" value="Tier4_Comm_10p" checked /><span class="swatch" style="background:#ef4444"></span> &gt; 10.0 kWp (อาคารพาณิชย์/สาธารณะ 3 เฟส)</label>
+        <label><input type="checkbox" value="Tier1_SmallHH" /><span class="swatch" style="background:#38bdf8"></span> 1.5 – 3.0 kWp (ครัวเรือนขนาดเล็ก)</label>
+        <label><input type="checkbox" value="Tier0_Sub" /><span class="swatch" style="background:#94a3b8"></span> &lt; 1.5 kWp (ต่ำกว่าเกณฑ์คุ้มทุน)</label>
+        <label><input type="checkbox" value="NonSolar" /><span class="swatch" style="background:#8000ff"></span> Uroof / แผง PV ที่ติดตั้งแล้ว</label>
+      </div>
+    </div>
+
+    <div class="section">
+      <h2>ข้อมูลรายหลังคา / ระนาบที่เลือก</h2>
+      <div class="inspect-box" id="inspect-box">
+        <span style="color:#94a3b8;">คลิกที่ระนาบหลังคาหรืออาคารบนแผนที่เพื่อดูข้อมูลพื้นที่ 3 มิติ, ความลาดชัน, ทิศทาง, kWp, ผลผลิตไฟ และความเหมาะสมกับโครงการโซลาร์ภาคประชาชน</span>
+      </div>
+    </div>
+
+    <div class="section">
+      <h2>ส่งออกข้อมูลภูมิสารสนเทศ (GIS Export)</h2>
+      <div class="btn-row">
+        <a class="btn" href="data/maechanv2_facets_wgs84.geojson" download>Facets GeoJSON</a>
+        <a class="btn" href="data/maechanv2_buildings_wgs84.geojson" download>Buildings GeoJSON</a>
+        <a class="btn" href="data/maechanv2_simulated_panels_wgs84.geojson" download>PV Panels GeoJSON</a>
+        <a class="btn sec" href="data/maechanv2_solar_tiers_table.csv" download>Tiers CSV</a>
+      </div>
+    </div>
+  </aside>
+
+  <main id="map-wrap">
+    <div class="status-pill" id="status-pill">กำลังโหลดข้อมูล GeoJSON ของเทศบาลตำบลแม่จัน V2...</div>
+    <div id="map"></div>
+    <div class="legend-float" id="legend-box"></div>
+  </main>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="data/maechanv2_bundle.js"></script>
+  <script src="data/maechanv2_panels_bundle.js"></script>
+  <script>
+    const TIER_COLORS = {
+      Tier0_Sub: "#94a3b8",
+      Tier1_SmallHH: "#38bdf8",
+      Tier2_PEA_3_5: "#22c55e",
+      Tier3_PEA_5_10: "#f59e0b",
+      Tier4_Comm_10p: "#ef4444",
+      NonSolar: "#64748b"
+    };
+    const TIER_LABELS = {
+      Tier0_Sub: "ระดับ 0 (< 1.5 kWp)",
+      Tier1_SmallHH: "ระดับ 1 (1.5–3.0 kWp)",
+      Tier2_PEA_3_5: "ระดับ 2 (3–5 kWp โซลาร์ภาคประชาชน 1 เฟส)",
+      Tier3_PEA_5_10: "ระดับ 3 (5–10 kWp โซลาร์ภาคประชาชน)",
+      Tier4_Comm_10p: "ระดับ 4 (> 10 kWp พาณิชย์ 3 เฟส)",
+      NonSolar: "Uroof / PV เดิม"
+    };
+    const CLASS_COLORS = {
+      Nroof: "#ff0000",
+      Eroof: "#00ff00",
+      Sroof: "#0000ff",
+      Wroof: "#ffff00",
+      Froof: "#ff00ff",
+      Uroof: "#808000",
+      PV: "#8000ff"
+    };
+
+    const canvasRenderer = L.canvas({ padding: 0.5 });
+    const map = L.map("map", { center: [20.146, 99.856], zoom: 16, preferCanvas: true });
+
+    const esriSat = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
+      maxNativeZoom: 18, maxZoom: 21, attribution: "Esri World Imagery"
+    }).addTo(map);
+    const googleHybrid = L.tileLayer("https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}", {
+      maxNativeZoom: 20, maxZoom: 21, attribution: "Google Hybrid"
+    });
+    const esriStreet = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", {
+      maxNativeZoom: 18, maxZoom: 21, attribution: "Esri Street Map"
+    });
+    const esriDark = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}", {
+      maxNativeZoom: 16, maxZoom: 21, attribution: "Esri Dark Gray Canvas"
+    });
+    const uavOrtho = L.tileLayer("tiles/uav/{z}/{x}/{y}.webp", {
+      minZoom: 14,
+      maxNativeZoom: 20,
+      maxZoom: 21,
+      opacity: 1.0,
+      attribution: "Mae Chan UAV 5cm"
+    }).addTo(map);
+    const overlays = { "ภาพถ่าย UAV ออร์โธโมเสกความละเอียดสูง (แม่จัน)": uavOrtho };
+
+    let panelsLayer = null;
+    const panelCountByFacet = {};
+    const panelCountByBld = {};
+    if (window.MAECHAN_PANELS) {
+      for (const feat of window.MAECHAN_PANELS.features) {
+        const fp = feat.properties;
+        if (fp.f) panelCountByFacet[fp.f] = (panelCountByFacet[fp.f] || 0) + 1;
+        if (fp.b) panelCountByBld[fp.b] = (panelCountByBld[fp.b] || 0) + 1;
+      }
+      panelsLayer = L.geoJSON(window.MAECHAN_PANELS, {
+        renderer: canvasRenderer,
+        interactive: false,
+        style: { color: "#e2e8f0", weight: 0.45, fillColor: "#1d4ed8", fillOpacity: 0.88 }
+      });
+      overlays["ตำแหน่งแผงโซลาร์จำลอง 550 Wp (≥ 5 แผง)"] = panelsLayer;
+    }
+    L.control.layers(
+      {
+        "ภาพดาวเทียม (Esri)": esriSat,
+        "ดาวเทียม + ชื่อถนน (Google Hybrid)": googleHybrid,
+        "แผนที่ถนน (Esri Street)": esriStreet,
+        "แผนที่ธีมมืด (Esri Dark)": esriDark
+      },
+      overlays,
+      { collapsed: false }
+    ).addTo(map);
+
+    let facetsData = null;
+    let buildingsData = null;
+    let activeLayer = null;
+    let boundaryLayer = null;
+
+    function getSelectedTiers() {
+      const boxes = document.querySelectorAll("#tier-filters input[type=checkbox]:checked");
+      return new Set(Array.from(boxes).map(b => b.value));
+    }
+
+    function getViewMode() {
+      return document.querySelector("input[name=viewMode]:checked").value;
+    }
+
+    function updateLegend(mode) {
+      const box = document.getElementById("legend-box");
+      if (mode === "facet_class") {
+        let html = "<h3>สัญลักษณ์ 7 คลาส (สีทางการ)</h3>";
+        for (const [k, c] of Object.entries(CLASS_COLORS)) {
+          html += `<div class="legend-item"><span class="swatch" style="background:${c}"></span><span>${k}</span></div>`;
+        }
+        box.innerHTML = html;
+      } else {
+        let html = "<h3>ระดับขนาดระบบ (PEA People's Solar)</h3>";
+        for (const [k, lbl] of Object.entries(TIER_LABELS)) {
+          html += `<div class="legend-item"><span class="swatch" style="background:${TIER_COLORS[k]}"></span><span>${lbl}</span></div>`;
+        }
+        box.innerHTML = html;
+      }
+    }
+
+    function showInspect(props, isBuilding) {
+      const el = document.getElementById("inspect-box");
+      const nPanels = isBuilding ? (panelCountByBld[props.building_id] || 0) : (panelCountByFacet[props.facet_id] || 0);
+      const areaKwp = Number(props.capacity_kwp || 0);
+      const areaKwhYr = Number(props.energy_kwh_yr || 0);
+      // Effective specific yield (kWh/kWp/yr) of this exact facet/building from Duffie & Beckman H_T
+      const specYield = areaKwp > 0 ? (areaKwhYr / areaKwp) : 0;
+
+      const usePanels = nPanels > 0 && specYield > 0;
+      const dispKwp = usePanels ? (nPanels * 0.55) : areaKwp;
+      const dispKwhYr = usePanels ? (dispKwp * specYield) : areaKwhYr;
+      const saveYr = dispKwhYr * 4.50;
+      const saveMo = Math.round(saveYr / 12);
+      const feedYr = Math.round(dispKwhYr * 2.20);
+      const feedMo = Math.round(feedYr / 12);
+      const co2Yr = (dispKwhYr * 0.4997) / 1000.0;
+      const basisTag = usePanels ? `คิดจาก ${nPanels.toLocaleString()} แผงจริง` : "คิดจากสัดส่วนพื้นที่";
+
+      const rows = isBuilding ? [
+        ["รหัสอาคาร", props.building_id],
+        ["จำนวนระนาบโซลาร์", `${props.n_solar_facets} / ${props.n_facets} ระนาบ`],
+        ["พื้นที่ 3 มิติ / สุทธิ", `${Number(props.area_3d_m2).toLocaleString()} / ${Number(props.area_usable_m2).toLocaleString()} m²`],
+        ["แผงจำลอง 550 Wp", nPanels > 0 ? `${nPanels.toLocaleString()} แผง (${dispKwp.toFixed(2)} kWp)` : "วางได้ไม่ถึง 5 แผง/ระนาบ"],
+        ["ฐานคำนวณพลังงาน", basisTag],
+        ["ผลผลิตไฟฟ้า", `${Math.round(dispKwhYr).toLocaleString()} kWh/ปี (${Math.round(dispKwhYr / 12).toLocaleString()} หน่วย/เดือน)`],
+        ["ประหยัดใช้เอง (4.50 บ.)", `${Math.round(saveYr).toLocaleString()} บ./ปี (${saveMo.toLocaleString()} บ./เดือน)`],
+        ["ขายคืนรัฐ (2.20 บ.)", `${feedYr.toLocaleString()} บ./ปี (${feedMo.toLocaleString()} บ./เดือน)`],
+        ["ลดก๊าซเรือนกระจก", `${co2Yr.toFixed(2)} tCO₂/ปี`],
+        ["ระดับโครงการ", TIER_LABELS[props.tier] || props.tier]
+      ] : [
+        ["รหัสระนาบ / อาคาร", `${props.facet_id} (${props.building_id})`],
+        ["คลาส / ลาดชัน / ทิศ", `${props.class_code} | ${props.slope_deg}° / ${props.aspect_deg}°`],
+        ["รังสีบนระนาบเอียง H_T", `${props.tilted_ghi_kwh_m2_day || 0} kWh/m²/วัน`],
+        ["พื้นที่ 3D / สุทธิ", `${props.area_3d_m2} / ${props.area_usable_m2} m²`],
+        ["แผงจำลอง 550 Wp", nPanels > 0 ? `${nPanels.toLocaleString()} แผง (${dispKwp.toFixed(2)} kWp)` : `< 5 แผง (ประเมินพื้นที่ ${areaKwp.toFixed(2)} kWp)`],
+        ["ฐานคำนวณพลังงาน", basisTag],
+        ["ผลผลิตไฟฟ้า", `${Math.round(dispKwhYr).toLocaleString()} kWh/ปี (${Math.round(dispKwhYr / 12).toLocaleString()} หน่วย/เดือน)`],
+        ["ประหยัดใช้เอง (4.50 บ.)", `${Math.round(saveYr).toLocaleString()} บ./ปี (${saveMo.toLocaleString()} บ./เดือน)`],
+        ["ขายคืนรัฐ (2.20 บ.)", `${feedYr.toLocaleString()} บ./ปี (${feedMo.toLocaleString()} บ./เดือน)`],
+        ["ลดก๊าซเรือนกระจก", `${co2Yr.toFixed(2)} tCO₂/ปี`],
+        ["ระดับโครงการ", TIER_LABELS[props.tier] || props.tier]
+      ];
+      el.innerHTML = rows.map(([k, v]) => `<div class="row"><span class="k">${k}</span><span class="v">${v}</span></div>`).join("");
+    }
+
+    function renderActiveLayer() {
+      if (!facetsData || !buildingsData) return;
+      if (activeLayer) map.removeLayer(activeLayer);
+
+      const mode = getViewMode();
+      const tiers = getSelectedTiers();
+      const isBuilding = mode === "building_tier";
+      const src = isBuilding ? buildingsData : facetsData;
+
+      let sumKwp = 0, sumKwh = 0, sumThb = 0, sumCo2 = 0, shownN = 0;
+
+      activeLayer = L.geoJSON(src, {
+        renderer: canvasRenderer,
+        filter: (feat) => {
+          const t = feat.properties.tier || "NonSolar";
+          return tiers.has(t);
+        },
+        style: (feat) => {
+          const p = feat.properties;
+          let col = "#94a3b8";
+          if (mode === "facet_class") {
+            col = CLASS_COLORS[p.class_code] || "#94a3b8";
+          } else {
+            col = (p.class_code === "PV") ? "#8000ff" : (TIER_COLORS[p.tier] || "#64748b");
+          }
+          return { color: "#0f172a", weight: 0.6, fillColor: col, fillOpacity: 0.78 };
+        },
+        onEachFeature: (feat, layer) => {
+          const p = feat.properties;
+          shownN++;
+          sumKwp += Number(p.capacity_kwp || 0);
+          sumKwh += Number(p.energy_kwh_yr || 0);
+          sumThb += Number(p.savings_thb_yr || 0);
+          sumCo2 += Number(p.co2_t_yr || 0);
+          layer.on("click", () => showInspect(p, isBuilding));
+        }
+      }).addTo(map);
+
+      document.getElementById("kpi-mwp").textContent = `${(sumKwp / 1000).toFixed(2)} MWp`;
+      document.getElementById("kpi-gwh").textContent = `${(sumKwh / 1e6).toFixed(2)} GWh/ปี`;
+      document.getElementById("kpi-thb").textContent = `${(sumThb / 1e6).toFixed(2)} ลบ./ปี`;
+      document.getElementById("kpi-co2").textContent = `${Math.round(sumCo2).toLocaleString()} tCO₂/ปี`;
+      document.getElementById("kpi-count").textContent = `${shownN.toLocaleString()} ${isBuilding ? "อาคาร" : "ระนาบ"} ที่แสดงผล`;
+      document.getElementById("status-pill").textContent = `พร้อมใช้งาน — แสดงผล ${shownN.toLocaleString()} ${isBuilding ? "อาคาร" : "ระนาบหลังคา"} (คลิกเพื่อดูรายละเอียด)`;
+      updateLegend(mode);
+    }
+
+    function initWithData(bnd, fac, bld) {
+      facetsData = fac;
+      buildingsData = bld;
+      boundaryLayer = L.geoJSON(bnd, {
+        renderer: canvasRenderer,
+        style: { color: "#000000", weight: 3.0, fillOpacity: 0.0, dashArray: "6 4" }
+      }).addTo(map);
+      map.fitBounds(boundaryLayer.getBounds(), { padding: [20, 20] });
+      renderActiveLayer();
+    }
+
+    if (window.MAECHAN_BOUNDARY && window.MAECHAN_FACETS && window.MAECHAN_BUILDINGS) {
+      initWithData(window.MAECHAN_BOUNDARY, window.MAECHAN_FACETS, window.MAECHAN_BUILDINGS);
+    } else {
+      Promise.all([
+        fetch("data/mc_admin_boundary_wgs84.geojson").then(r => r.json()),
+        fetch("data/maechanv2_facets_wgs84.geojson").then(r => r.json()),
+        fetch("data/maechanv2_buildings_wgs84.geojson").then(r => r.json())
+      ]).then(([bnd, fac, bld]) => {
+        initWithData(bnd, fac, bld);
+      }).catch(err => {
+        document.getElementById("status-pill").textContent = "เกิดข้อผิดพลาดในการโหลด GeoJSON: " + err.message;
+      });
+    }
+
+    document.querySelectorAll("input[name=viewMode], #tier-filters input[type=checkbox]").forEach(el => {
+      el.addEventListener("change", renderActiveLayer);
+    });
+    document.getElementById("btn-filter-3plus").addEventListener("click", () => {
+      const keep = new Set(["Tier2_PEA_3_5", "Tier3_PEA_5_10", "Tier4_Comm_10p"]);
+      document.querySelectorAll("#tier-filters input[type=checkbox]").forEach(cb => { cb.checked = keep.has(cb.value); });
+      renderActiveLayer();
+    });
+    document.getElementById("btn-filter-all").addEventListener("click", () => {
+      document.querySelectorAll("#tier-filters input[type=checkbox]").forEach(cb => { cb.checked = true; });
+      renderActiveLayer();
+    });
+  </script>
+</body>
+</html>
