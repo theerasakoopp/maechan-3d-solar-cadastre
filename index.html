@@ -372,42 +372,49 @@
       const nPanels = isBuilding ? (panelCountByBld[props.building_id] || 0) : (panelCountByFacet[props.facet_id] || 0);
       const areaKwp = Number(props.capacity_kwp || 0);
       const areaKwhYr = Number(props.energy_kwh_yr || 0);
-      // Effective specific yield (kWh/kWp/yr) of this exact facet/building from Duffie & Beckman H_T
       const specYield = areaKwp > 0 ? (areaKwhYr / areaKwp) : 0;
 
-      const usePanels = nPanels > 0 && specYield > 0;
-      const dispKwp = usePanels ? (nPanels * 0.55) : areaKwp;
-      const dispKwhYr = usePanels ? (dispKwp * specYield) : areaKwhYr;
+      const hasPanels = nPanels > 0 && specYield > 0;
+      const dispKwp = hasPanels ? (nPanels * 0.55) : 0;
+      const dispKwhYr = hasPanels ? (dispKwp * specYield) : 0;
       const saveYr = dispKwhYr * 4.50;
       const saveMo = Math.round(saveYr / 12);
       const feedYr = Math.round(dispKwhYr * 2.20);
       const feedMo = Math.round(feedYr / 12);
       const co2Yr = (dispKwhYr * 0.4997) / 1000.0;
-      const basisTag = usePanels ? `คิดจาก ${nPanels.toLocaleString()} แผงจริง` : "คิดจากสัดส่วนพื้นที่";
+
+      const energyTxt = hasPanels
+        ? `${Math.round(dispKwhYr).toLocaleString()} kWh/ปี (${Math.round(dispKwhYr / 12).toLocaleString()} หน่วย/เดือน)`
+        : "— (ไม่เข้าเกณฑ์วางแผง)";
+      const saveTxt = hasPanels
+        ? `${Math.round(saveYr).toLocaleString()} บ./ปี (${saveMo.toLocaleString()} บ./เดือน)`
+        : "—";
+      const feedTxt = hasPanels
+        ? `${feedYr.toLocaleString()} บ./ปี (${feedMo.toLocaleString()} บ./เดือน)`
+        : "—";
+      const co2Txt = hasPanels ? `${co2Yr.toFixed(2)} tCO₂/ปี` : "—";
 
       const rows = isBuilding ? [
         ["รหัสอาคาร", props.building_id],
         ["จำนวนระนาบโซลาร์", `${props.n_solar_facets} / ${props.n_facets} ระนาบ`],
         ["พื้นที่ 3 มิติ / สุทธิ", `${Number(props.area_3d_m2).toLocaleString()} / ${Number(props.area_usable_m2).toLocaleString()} m²`],
-        ["แผงจำลอง 550 Wp", nPanels > 0 ? `${nPanels.toLocaleString()} แผง (${dispKwp.toFixed(2)} kWp)` : "วางได้ไม่ถึง 5 แผง/ระนาบ"],
-        ["ฐานคำนวณพลังงาน", basisTag],
-        ["ผลผลิตไฟฟ้า", `${Math.round(dispKwhYr).toLocaleString()} kWh/ปี (${Math.round(dispKwhYr / 12).toLocaleString()} หน่วย/เดือน)`],
-        ["ประหยัดใช้เอง (4.50 บ.)", `${Math.round(saveYr).toLocaleString()} บ./ปี (${saveMo.toLocaleString()} บ./เดือน)`],
-        ["ขายคืนรัฐ (2.20 บ.)", `${feedYr.toLocaleString()} บ./ปี (${feedMo.toLocaleString()} บ./เดือน)`],
-        ["ลดก๊าซเรือนกระจก", `${co2Yr.toFixed(2)} tCO₂/ปี`],
-        ["ระดับโครงการ", TIER_LABELS[props.tier] || props.tier]
+        ["แผงจำลอง 550 Wp", hasPanels ? `${nPanels.toLocaleString()} แผง (${dispKwp.toFixed(2)} kWp)` : "ไม่ได้วางแผง (< 5 แผง/ระนาบ หรือแคบเกินไป)"],
+        ["ผลผลิตไฟฟ้า (จากแผงจริง)", energyTxt],
+        ["ประหยัดใช้เอง (4.50 บ.)", saveTxt],
+        ["ขายคืนรัฐ (2.20 บ.)", feedTxt],
+        ["ลดก๊าซเรือนกระจก", co2Txt],
+        ["ระดับโครงการ", hasPanels ? (TIER_LABELS[props.tier] || props.tier) : "ไม่เข้าเกณฑ์ติดตั้ง"]
       ] : [
         ["รหัสระนาบ / อาคาร", `${props.facet_id} (${props.building_id})`],
         ["คลาส / ลาดชัน / ทิศ", `${props.class_code} | ${props.slope_deg}° / ${props.aspect_deg}°`],
         ["รังสีบนระนาบเอียง H_T", `${props.tilted_ghi_kwh_m2_day || 0} kWh/m²/วัน`],
         ["พื้นที่ 3D / สุทธิ", `${props.area_3d_m2} / ${props.area_usable_m2} m²`],
-        ["แผงจำลอง 550 Wp", nPanels > 0 ? `${nPanels.toLocaleString()} แผง (${dispKwp.toFixed(2)} kWp)` : `< 5 แผง (ประเมินพื้นที่ ${areaKwp.toFixed(2)} kWp)`],
-        ["ฐานคำนวณพลังงาน", basisTag],
-        ["ผลผลิตไฟฟ้า", `${Math.round(dispKwhYr).toLocaleString()} kWh/ปี (${Math.round(dispKwhYr / 12).toLocaleString()} หน่วย/เดือน)`],
-        ["ประหยัดใช้เอง (4.50 บ.)", `${Math.round(saveYr).toLocaleString()} บ./ปี (${saveMo.toLocaleString()} บ./เดือน)`],
-        ["ขายคืนรัฐ (2.20 บ.)", `${feedYr.toLocaleString()} บ./ปี (${feedMo.toLocaleString()} บ./เดือน)`],
-        ["ลดก๊าซเรือนกระจก", `${co2Yr.toFixed(2)} tCO₂/ปี`],
-        ["ระดับโครงการ", TIER_LABELS[props.tier] || props.tier]
+        ["แผงจำลอง 550 Wp", hasPanels ? `${nPanels.toLocaleString()} แผง (${dispKwp.toFixed(2)} kWp)` : "ไม่ได้วางแผง (ระยะไม่พอ หรือ < 5 แผง)"],
+        ["ผลผลิตไฟฟ้า (จากแผงจริง)", energyTxt],
+        ["ประหยัดใช้เอง (4.50 บ.)", saveTxt],
+        ["ขายคืนรัฐ (2.20 บ.)", feedTxt],
+        ["ลดก๊าซเรือนกระจก", co2Txt],
+        ["ระดับโครงการ", hasPanels ? (TIER_LABELS[props.tier] || props.tier) : "ไม่เข้าเกณฑ์ติดตั้ง"]
       ];
       el.innerHTML = rows.map(([k, v]) => `<div class="row"><span class="k">${k}</span><span class="v">${v}</span></div>`).join("");
     }
